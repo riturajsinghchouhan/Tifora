@@ -656,7 +656,7 @@ export default function Home() {
     getDefaultAddress,
   } = profileContext;
   const { addToCart, cart } = useCart();
-  const { location, loading: effectiveZoneLoading, requestLocation, zoneId: effectiveZoneId, zoneStatus: effectiveZoneStatus, isOutOfService: isEffectiveLocationOutOfService } = useAppLocation();
+  const { location, loading: effectiveZoneLoading, requestLocation, zoneId: effectiveZoneId, zoneStatus: effectiveZoneStatus, isOutOfService: isEffectiveLocationOutOfService, isTiffinServiceable, tiffinZoneLoading } = useAppLocation();
   const [showToast, setShowToast] = useState(false);
   const [showManageCollections, setShowManageCollections] = useState(false);
   const [selectedRestaurantSlug, setSelectedRestaurantSlug] = useState(null);
@@ -1077,9 +1077,14 @@ export default function Home() {
     };
   }, [effectiveZoneId, effectiveZoneLoading]);
 
+  // Only block the whole home screen when the user is out of BOTH the
+  // restaurant zone and the tiffin zone. If they're serviceable for tiffin,
+  // still show restaurants here (availability is surfaced at checkout).
   const shouldShowOutOfZoneHome =
     !effectiveZoneLoading &&
-    isEffectiveLocationOutOfService;
+    isEffectiveLocationOutOfService &&
+    !tiffinZoneLoading &&
+    !isTiffinServiceable;
 
   // Mock points value - replace with actual points from context/store
   const userPoints = 99;

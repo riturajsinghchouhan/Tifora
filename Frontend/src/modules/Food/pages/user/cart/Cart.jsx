@@ -118,7 +118,7 @@ export default function Cart() {
   const { getDefaultAddress, getDefaultPaymentMethod, setDefaultAddress, addresses, paymentMethods, userProfile } = useProfile()
   const { createOrder } = useOrders()
   const { openLocationSelector } = useLocationSelector()
-  const { location: currentLocation, effectiveLocation, loading: currentLocationLoading, zoneId, setSavedLocation } = useAppLocation()
+  const { location: currentLocation, effectiveLocation, loading: currentLocationLoading, zoneId, setSavedLocation, isOutOfService } = useAppLocation()
 
   const [showCoupons, setShowCoupons] = useState(false)
   const [appliedCoupon, setAppliedCoupon] = useState(null)
@@ -1531,6 +1531,11 @@ export default function Cart() {
       return
     }
 
+    if (isOutOfService) {
+      toast.error("This service is not available at your location yet")
+      return
+    }
+
     if (isScheduled) {
       if (!scheduledDate || !scheduledTime) {
         toast.error("Please select both date and time to schedule your order")
@@ -2913,6 +2918,11 @@ export default function Cart() {
       >
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="w-full max-w-lg mx-auto space-y-3">
+            {isOutOfService && (
+              <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-400 text-xs md:text-sm font-medium">
+                This service is not available at your current location yet. Please change your delivery address to continue.
+              </div>
+            )}
             {/* Pay Using - Slim Pro UI */}
             <div
               className="flex items-center justify-between p-2 bg-gray-50 dark:bg-[#222222] rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#282828] active:scale-[0.98] transition-all duration-200 shadow-sm"
@@ -2953,7 +2963,7 @@ export default function Cart() {
             {/* Place Order Button */}
             <button
               onClick={handlePlaceOrder}
-              disabled={isPlacingOrder || (selectedPaymentMethod === "wallet" && walletBalance < total)}
+              disabled={isPlacingOrder || isOutOfService || (selectedPaymentMethod === "wallet" && walletBalance < total)}
               className="w-full bg-gradient-to-r from-primary to-secondary hover:from-secondary hover:to-[#3c0f3d] text-white px-6 h-12 md:h-14 rounded-2xl font-bold shadow-lg shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
             >
               {(selectedPaymentMethod === "razorpay" || selectedPaymentMethod === "wallet" || selectedPaymentMethod === "cash") && (

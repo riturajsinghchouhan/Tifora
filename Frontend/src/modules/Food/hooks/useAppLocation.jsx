@@ -17,6 +17,11 @@ export function useAppLocation() {
       loading: true,
       isOutOfService: false,
       deliveryAddressMode: 'saved',
+      tiffinZoneId: null,
+      tiffinZoneStatus: 'loading',
+      tiffinZoneLoading: true,
+      isTiffinServiceable: false,
+      isTiffinOutOfZone: false,
     };
   }
 
@@ -30,6 +35,11 @@ export function useAppLocation() {
     loading: ctx.loading,
     isOutOfService: ctx.isOutOfService,
     deliveryAddressMode: ctx.deliveryAddressMode,
+    tiffinZoneId: ctx.tiffinZoneId,
+    tiffinZoneStatus: ctx.tiffinZoneStatus,
+    tiffinZoneLoading: ctx.tiffinZoneLoading,
+    isTiffinServiceable: ctx.isTiffinServiceable,
+    isTiffinOutOfZone: ctx.isTiffinOutOfZone,
     requestLocation: ctx.requestLocation,
     setSavedLocation: ctx.setSavedLocation,
     setDeliveryAddressMode: ctx.setDeliveryAddressMode,

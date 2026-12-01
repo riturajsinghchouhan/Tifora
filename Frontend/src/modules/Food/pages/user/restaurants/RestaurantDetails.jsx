@@ -1083,12 +1083,6 @@ function RestaurantDetailsContent() {
       return
     }
 
-    // CRITICAL: Check if user is in service zone or restaurant is available
-    if (isOutOfService) {
-      toast.error('You are outside the service zone. Please select a location within the service area.');
-      return;
-    }
-
     const availability = getRestaurantAvailabilityStatus(restaurant)
     if (!availability.isOpen) {
       toast.error("Restaurant is currently offline. Please try again later.")
@@ -2292,7 +2286,7 @@ function RestaurantDetailsContent() {
 
   const availabilityStatus = restaurant ? getRestaurantAvailabilityStatus(restaurant, new Date(availabilityTick)) : { isOpen: false }
   const isRestaurantOffline = !availabilityStatus.isOpen
-  const shouldShowGrayscale = isOutOfService || isRestaurantOffline
+  const shouldShowGrayscale = isRestaurantOffline
   const ratingValue = Number(restaurant?.rating || restaurant?.averageRating || 0)
   const hasRating = Number.isFinite(ratingValue) && ratingValue > 0
   const ratingLabel = hasRating ? ratingValue.toFixed(1) : "5.0"
