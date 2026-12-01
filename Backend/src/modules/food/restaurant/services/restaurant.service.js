@@ -219,7 +219,33 @@ const zoneToPolygon = (zoneDoc) => {
     const first = ring[0];
     const last = ring[ring.length - 1];
     if (first[0] !== last[0] || first[1] !== last[1]) ring.push(first);
+    // MongoDB rejects self-intersecting loops in $geoWithin and fails the whole query.
+    if (ringSelfIntersects(ring)) {
+        console.warn(`[zone] Zone ${zoneDoc?._id} polygon self-intersects; skipping polygon match. Redraw it in admin Zone Setup.`);
+        return null;
+    }
     return { type: 'Polygon', coordinates: [ring] };
+};
+
+const segmentsCross = (a, b, c, d) => {
+    const orient = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    const o1 = orient(a, b, c);
+    const o2 = orient(a, b, d);
+    const o3 = orient(c, d, a);
+    const o4 = orient(c, d, b);
+    return o1 * o2 < 0 && o3 * o4 < 0;
+};
+
+// `ring` is closed (last point === first point).
+const ringSelfIntersects = (ring) => {
+    const n = ring.length - 1;
+    for (let i = 0; i < n; i++) {
+        for (let j = i + 2; j < n; j++) {
+            if (i === 0 && j === n - 1) continue;
+            if (segmentsCross(ring[i], ring[i + 1], ring[j], ring[j + 1])) return true;
+        }
+    }
+    return false;
 };
 
 const notifyAdminsAboutRestaurantProfileReview = async (restaurantId, restaurantName) => {
