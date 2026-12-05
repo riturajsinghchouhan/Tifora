@@ -1270,7 +1270,7 @@ export default function Under250() {
   const shouldShowGrayscale = isOutOfService
 
   return (
-    <div className={`relative min-h-screen bg-white dark:bg-[#0a0a0a] ${shouldShowGrayscale ? 'grayscale opacity-75' : ''}`}>
+    <div className={`relative min-h-screen bg-white dark:bg-[#0a0a0a]`}>
       {/* ── Menu Scan Intro Animation ── */}
       {showScanAnimation && (
         <MenuScanAnimation
@@ -1548,7 +1548,7 @@ export default function Under250() {
             const isClosed = !availability.isOpen
 
             return (
-              <section key={restaurant.id} className={`p-4 md:p-5 lg:p-6 mb-6 md:mb-8 rounded-2xl bg-slate-50 dark:bg-[#1a1a1a] ${isClosed ? 'opacity-70 grayscale' : ''}`}>
+              <section key={restaurant.id} className={`p-4 md:p-5 lg:p-6 mb-6 md:mb-8 rounded-2xl bg-slate-50 dark:bg-[#1a1a1a]`}>
                 {/* Restaurant Header */}
                 <div className="flex items-start justify-between mb-4 md:mb-5">
                   <div className="flex-1">
