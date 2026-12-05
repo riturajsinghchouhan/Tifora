@@ -88,7 +88,10 @@ function LocationSelectorProvider({ children }) {
 
 function UserLayoutShell() {
   const location = useLocation()
-  const { isOutOfService } = useAppLocation()
+  const { isOutOfService, isTiffinServiceable } = useAppLocation()
+  // Match Home: only treat the user as fully out of service when they are
+  // outside BOTH the restaurant zone and the tiffin zone.
+  const isFullyOutOfService = isOutOfService && !isTiffinServiceable
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
@@ -103,7 +106,7 @@ function UserLayoutShell() {
     normalizedPath === "/profile" ||
     normalizedPath === "/user/profile"
 
-  const showBottomNav = !isOutOfService && (
+  const showBottomNav = !isFullyOutOfService && (
     normalizedPath === "/" ||
     normalizedPath === "/user" ||
     normalizedPath === "/dining" ||
