@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { useState, useMemo, useCallback, useEffect, useRef } from "react"
 import { Star, Clock, MapPin, ArrowDownUp, Timer, ArrowRight, ChevronDown, Bookmark, Share2, Plus, Minus, X, UtensilsCrossed, ArrowLeft, Search } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
+import { createPortal } from "react-dom"
 import { toast } from "sonner"
 import AnimatedPage from "@food/components/user/AnimatedPage"
 import MenuScanAnimation from "@food/components/user/MenuScanAnimation"
@@ -1611,6 +1612,9 @@ export default function Under250() {
       )}
       <div ref={observerTarget} className="h-4 w-full" />
 
+      {/* Popups are portaled to <body> so page wrappers (opacity/filter/transform)
+          cannot trap them under the fixed bottom navigation. */}
+      {typeof document !== "undefined" && createPortal(<>
       {/* Sort Popup - Bottom Sheet */}
       <AnimatePresence>
         {showSortPopup && (
@@ -1622,7 +1626,7 @@ export default function Under250() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setShowSortPopup(false)}
-              className="fixed inset-0 bg-black/50 z-100"
+              className="fixed inset-0 bg-black/50 z-[10009]"
             />
 
             {/* Bottom Sheet */}
@@ -1635,7 +1639,7 @@ export default function Under250() {
                 stiffness: 300,
                 damping: 30
               }}
-              className="fixed bottom-0 left-0 right-0 md:left-1/2 md:right-auto md:-translate-x-1/2 md:max-w-lg lg:max-w-2xl bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl z-[110] max-h-[60vh] md:max-h-[80vh] overflow-hidden flex flex-col"
+              className="fixed bottom-0 left-0 right-0 mx-auto w-full md:max-w-lg lg:max-w-2xl bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl z-[10010] max-h-[70dvh] md:max-h-[80dvh] overflow-hidden flex flex-col"
             >
               {/* Drag Handle */}
               <div className="flex justify-center pt-3 pb-2">
@@ -1709,7 +1713,7 @@ export default function Under250() {
 
             {/* Item Detail Bottom Sheet */}
             <motion.div
-              className="fixed left-0 right-0 bottom-0 md:left-1/2 md:right-auto md:-translate-x-1/2 md:max-w-2xl lg:max-w-4xl xl:max-w-5xl z-[10000] bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl max-h-[90vh] md:max-h-[85vh] flex flex-col"
+              className="fixed left-0 right-0 bottom-0 mx-auto w-full md:max-w-2xl lg:max-w-3xl xl:max-w-4xl z-[10000] bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl max-h-[calc(100dvh-64px)] md:max-h-[85dvh] flex flex-col"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
@@ -1734,7 +1738,7 @@ export default function Under250() {
               </div>
 
               {/* Image Section */}
-              <div className="relative w-full h-64 md:h-80 lg:h-96 xl:h-[500px] overflow-hidden rounded-t-3xl">
+              <div className="relative w-full shrink-0 h-56 sm:h-64 md:h-72 lg:h-80 xl:h-96 max-h-[38dvh] overflow-hidden rounded-t-3xl">
                 <OptimizedImage
                   src={selectedItem.image}
                   alt={selectedItem.name}
@@ -1845,7 +1849,7 @@ export default function Under250() {
               </div>
 
               {/* Bottom Action Bar */}
-              <div className="border-t dark:border-gray-800 border-gray-200 px-4 md:px-6 lg:px-8 xl:px-10 py-4 md:py-5 lg:py-6 bg-white dark:bg-[#1a1a1a]">
+              <div className="shrink-0 border-t dark:border-gray-800 border-gray-200 px-4 md:px-6 lg:px-8 xl:px-10 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:py-5 lg:py-6 bg-white dark:bg-[#1a1a1a]">
                 <div className="flex items-center gap-4 md:gap-5 lg:gap-6">
                   {/* Quantity Selector */}
                   <div className={`flex items-center gap-3 md:gap-4 lg:gap-5 border-2 rounded-lg md:rounded-xl px-3 md:px-4 lg:px-5 h-[44px] md:h-[50px] lg:h-[56px] ${shouldShowGrayscale
@@ -1965,7 +1969,7 @@ export default function Under250() {
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ duration: 0.2, type: "spring", damping: 28, stiffness: 320 }}
-              className="fixed bottom-0 left-0 right-0 z-[10021] bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl px-4 py-4"
+              className="fixed bottom-0 left-0 right-0 mx-auto w-full md:max-w-lg z-[10021] bg-white dark:bg-[#1a1a1a] rounded-t-3xl shadow-2xl px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
             >
               <div className="flex justify-center pb-3">
                 <div className="w-12 h-1 bg-gray-300 rounded-full" />
@@ -2000,6 +2004,7 @@ export default function Under250() {
           </>
         )}
       </AnimatePresence>
+      </>, document.body)}
 
       {/* Add to Cart Animation */}
       <ScrollAwareAddToCartAnimation />
