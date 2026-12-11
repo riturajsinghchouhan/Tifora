@@ -104,6 +104,12 @@ export default function RestaurantReport() {
       { key: "totalDiscountGiven", label: "Total Discount Given" },
       { key: "totalAdminCommission", label: "Total Admin Commission" },
       { key: "totalVATTAX", label: "Total VAT/TAX" },
+      { key: "normalWalletBalance", label: "Normal - Wallet Balance" },
+      { key: "normalTotalPaid", label: "Normal - Total Paid" },
+      { key: "tiffinTotalPurchases", label: "Tiffin - Plans Purchased" },
+      { key: "tiffinTotalEarned", label: "Tiffin - Total Earned" },
+      { key: "tiffinWalletBalance", label: "Tiffin - Wallet Balance" },
+      { key: "tiffinTotalPaid", label: "Tiffin - Total Paid" },
       { key: "averageRatings", label: "Average Ratings" },
     ]
     switch (format) {
@@ -379,6 +385,42 @@ export default function RestaurantReport() {
                   </th>
                   <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
                     <div className="flex items-center gap-1">
+                      <span>Normal: Wallet Balance</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
+                      <span>Normal: Total Paid</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
+                      <span>Tiffin: Plans Purchased</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
+                      <span>Tiffin: Total Earned</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
+                      <span>Tiffin: Wallet Balance</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
+                      <span>Tiffin: Total Paid</span>
+                      <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    </div>
+                  </th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                    <div className="flex items-center gap-1">
                       <span>Average Ratings</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
@@ -388,7 +430,7 @@ export default function RestaurantReport() {
               <tbody className="bg-white divide-y divide-slate-100">
                 {filteredRestaurants.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-6 py-20 text-center">
+                    <td colSpan={15} className="px-6 py-20 text-center">
                       <div className="flex flex-col items-center justify-center">
                         <p className="text-lg font-semibold text-slate-700 mb-1">No Data Found</p>
                         <p className="text-sm text-slate-500">No restaurants match your search</p>
@@ -445,6 +487,24 @@ export default function RestaurantReport() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-sm text-slate-700">{restaurant.totalVATTAX}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm font-medium text-emerald-700">{restaurant.normalWalletBalance}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-slate-700">{restaurant.normalTotalPaid}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-slate-700">{restaurant.tiffinTotalPurchases}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-slate-700">{restaurant.tiffinTotalEarned}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm font-medium text-emerald-700">{restaurant.tiffinWalletBalance}</span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-sm text-slate-700">{restaurant.tiffinTotalPaid}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {renderStars(restaurant.averageRatings, restaurant.reviews)}

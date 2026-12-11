@@ -47,6 +47,7 @@ import { FoodDeliveryOnboardingPayment } from '../../delivery/models/deliveryOnb
 import { FoodOnboardingRegistration } from '../models/onboardingRegistration.model.js';
 import { TiffinCommissionSetting } from '../../tiffin/models/tiffinCommission.model.js';
 import { TiffinPayout } from '../../tiffin/models/tiffinPayout.model.js';
+import { TiffinSubscription } from '../../tiffin/models/tiffinSubscription.model.js';
 import {
     backfillLegacyCategoryWorkflow,
     categoryAllowsFoodType,
@@ -1197,7 +1198,18 @@ export async function getRestaurantReport(query = {}) {
 
     const orderCreatedAtFilter = parseTimeRange(query.time);
 
-    const [foodsAgg, ordersAgg] = await Promise.all([
+    const sumByRestaurant = (rows, field = 'total') =>
+        new Map(rows.map((x) => [String(x._id), Number(x[field] || 0)]));
+
+    const [
+        foodsAgg,
+        ordersAgg,
+        normalEarnedAgg,
+        normalWithdrawalAgg,
+        tiffinSubsAgg,
+        tiffinPayoutAgg,
+        tiffinSettings
+    ] = await Promise.all([
         FoodItem.aggregate([
             {
                 $match: {
@@ -1240,10 +1252,91 @@ export async function getRestaurantReport(query = {}) {
                     totalAdminCommissionFromPlatformFee: { $sum: { $ifNull: ['$pricing.platformFee', 0] } }
                 }
             }
-        ])
+        ]),
+        // Normal orders: restaurant share of delivered, not-yet-settled orders (same basis as the restaurant app's balance)
+        FoodTransaction.aggregate([
+            {
+                $match: {
+                    restaurantId: { $in: restaurantIds },
+                    status: { $in: ['captured', 'authorized'] },
+                    'settlement.isRestaurantSettled': { $ne: true }
+                }
+            },
+            {
+                $lookup: {
+                    from: 'food_orders',
+                    localField: 'orderId',
+                    foreignField: '_id',
+                    as: 'order'
+                }
+            },
+            { $unwind: '$order' },
+            { $match: { 'order.orderStatus': 'delivered' } },
+            {
+                $group: {
+                    _id: '$restaurantId',
+                    total: { $sum: { $ifNull: ['$amounts.restaurantShare', 0] } }
+                }
+            }
+        ]),
+        FoodRestaurantWithdrawal.aggregate([
+            {
+                $match: {
+                    restaurantId: { $in: restaurantIds },
+                    status: { $in: ['pending', 'approved', 'processed', 'Pending', 'Approved', 'Processed'] }
+                }
+            },
+            {
+                $group: {
+                    _id: '$restaurantId',
+                    paid: {
+                        $sum: {
+                            $cond: [{ $in: [{ $toLower: '$status' }, ['approved', 'processed']] }, '$amount', 0]
+                        }
+                    },
+                    pending: { $sum: { $cond: [{ $eq: [{ $toLower: '$status' }, 'pending'] }, '$amount', 0] } }
+                }
+            }
+        ]),
+        // Tiffin: plans purchased by users (paid subscriptions)
+        TiffinSubscription.aggregate([
+            { $match: { restaurantId: { $in: restaurantIds }, paymentStatus: 'paid' } },
+            {
+                $group: {
+                    _id: '$restaurantId',
+                    totalPurchases: { $sum: 1 },
+                    totalRevenue: { $sum: { $ifNull: ['$amountPaid', 0] } }
+                }
+            }
+        ]),
+        TiffinPayout.aggregate([
+            { $match: { type: 'restaurant_payout', restaurantId: { $in: restaurantIds } } },
+            {
+                $group: {
+                    _id: '$restaurantId',
+                    paid: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, '$amount', 0] } },
+                    pending: {
+                        $sum: { $cond: [{ $in: ['$status', ['pending', 'processing']] }, '$amount', 0] }
+                    }
+                }
+            }
+        ]),
+        TiffinCommissionSetting.findOne({}).lean()
     ]);
 
-    const foodMap = new Map(foodsAgg.map((x) => [String(x._id), Number(x.totalFood || 0)]));
+    const normalEarnedMap = sumByRestaurant(normalEarnedAgg);
+    const normalWithdrawalMap = new Map(normalWithdrawalAgg.map((x) => [String(x._id), x]));
+    const tiffinSubsMap = new Map(tiffinSubsAgg.map((x) => [String(x._id), x]));
+    const tiffinPayoutMap = new Map(tiffinPayoutAgg.map((x) => [String(x._id), x]));
+    const tiffinGlobalRate = Number(tiffinSettings?.globalCommissionPercentage ?? 10);
+    const tiffinGstRate = Number(tiffinSettings?.gstOnCommission ?? 18);
+    const tiffinCustomRateMap = new Map(
+        (tiffinSettings?.customKitchenRates || [])
+            .filter((r) => r?.restaurantId && r.isActive)
+            .map((r) => [String(r.restaurantId), Number(r.commissionRate || 0)])
+    );
+
+    const foodMap =new Map(foodsAgg.map((x) => [String(x._id), Number(x.totalFood || 0)]));
     const orderMap = new Map(
         ordersAgg.map((x) => [
             String(x._id),
@@ -1270,9 +1363,27 @@ export async function getRestaurantReport(query = {}) {
             totalAdminCommission: 0
         };
 
+        const normalWd = normalWithdrawalMap.get(key) || { paid: 0, pending: 0 };
+        const normalEarned = normalEarnedMap.get(key) || 0;
+        const normalBalance = Math.max(0, normalEarned - normalWd.paid - normalWd.pending);
+
+        const tiffinSubs = tiffinSubsMap.get(key) || { totalPurchases: 0, totalRevenue: 0 };
+        const tiffinPayouts = tiffinPayoutMap.get(key) || { paid: 0, pending: 0 };
+        const tiffinRate = tiffinCustomRateMap.has(key) ? tiffinCustomRateMap.get(key) : tiffinGlobalRate;
+        const tiffinCommission = (Number(tiffinSubs.totalRevenue || 0) * tiffinRate) / 100;
+        const tiffinGst = (tiffinCommission * tiffinGstRate) / 100;
+        const tiffinEarned = Math.max(0, Number(tiffinSubs.totalRevenue || 0) - tiffinCommission - tiffinGst);
+        const tiffinBalance = Math.max(0, tiffinEarned - tiffinPayouts.paid - tiffinPayouts.pending);
+
         return {
             _id: restaurant._id,
             sl: skip + index + 1,
+            normalWalletBalance: formatCurrency(normalBalance),
+            normalTotalPaid: formatCurrency(normalWd.paid),
+            tiffinTotalPurchases: Number(tiffinSubs.totalPurchases || 0),
+            tiffinTotalEarned: formatCurrency(tiffinEarned),
+            tiffinWalletBalance: formatCurrency(tiffinBalance),
+            tiffinTotalPaid: formatCurrency(tiffinPayouts.paid),
             icon: restaurant.profileImage || '',
             restaurantName: restaurant.restaurantName || '',
             totalFood: foodMap.get(key) || 0,
