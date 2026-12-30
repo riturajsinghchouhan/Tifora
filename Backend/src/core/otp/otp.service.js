@@ -57,33 +57,34 @@ const sendSmsViaMsg91 = async (phone, otp) => {
     }
 };
 
+const SMS_SEND_FAILED_MESSAGE = 'We could not send the OTP. Please try again.';
+const SMS_HUB_TIMEOUT_MS = 20000;
+
 /**
- * Sends SMS via SMS Hub India API
- * @param {string} phone - 10-digit mobile number
+ * Sends SMS via SMS India Hub.
+ * SMS_INDIA_HUB_URL can point to a relay (Cloudflare Worker) when this server
+ * cannot reach SMS India Hub directly.
+ * Never log the request URL or raw errors here: they contain the API key and OTP.
+ * @param {string} phone
  * @param {string} otp
  */
-const sendSmsViaSmsHub = async (phone, otp) => {
-    try {
-        const digits = String(phone || '').replace(/\D/g, '');
-        // Usually SMS Hub expects exactly 10 digits for Indian numbers, or with 91. 
-        // We'll pass the 10 digits and let the provider handle it, or pass exactly what they need.
-        let msisdn = digits;
-        if (msisdn.length === 10) {
-            msisdn = `91${msisdn}`;
-        } else if (!msisdn.startsWith('91')) {
-            msisdn = `91${msisdn}`;
-        }
+export const sendSmsViaSmsHub = async (phone, otp) => {
+    const last10 = String(phone || '').replace(/\D/g, '').slice(-10);
+    const msisdn = `91${last10}`;
+    const maskedPhone = `******${last10.slice(-4)}`;
 
-        // Example standard SMS Hub India endpoint
-        // Change URL or parameters if your specific account uses a different endpoint structure
-        const url = new URL('http://cloud.smsindiahub.in/vendorsms/pushsms.aspx');
+    let status = 'none';
+    let errorCode = 'none';
+    try {
+        const baseUrl = String(process.env.SMS_INDIA_HUB_URL || '').trim() || 'https://cloud.smsindiahub.in';
+        const url = new URL('/vendorsms/pushsms.aspx', baseUrl);
         url.searchParams.append('APIKey', config.smsHubApiKey || '');
         url.searchParams.append('sid', config.smsHubSenderId || '');
         url.searchParams.append('msisdn', msisdn);
         url.searchParams.append('fl', '0');
         url.searchParams.append('gwid', '2');
 
-        // Define the message here using the approved DLT template
+        // Must match the approved DLT template exactly
         const message = `Welcome to the Tifora powered by Appzeto.Your OTP for registration is ${otp}.BGADEC`;
         url.searchParams.append('msg', message);
 
@@ -95,30 +96,27 @@ const sendSmsViaSmsHub = async (phone, otp) => {
             url.searchParams.append('EntityID', config.smsHubEntityId);
         }
 
-        logger.info(`[SMS] Sending OTP to ${msisdn} via SMS Hub India...`);
-        const response = await fetch(url.toString(), { method: 'GET' });
+        // No automatic retry: after a timeout the customer could receive two messages
+        const response = await fetch(url.toString(), {
+            method: 'GET',
+            signal: AbortSignal.timeout(SMS_HUB_TIMEOUT_MS)
+        });
+        status = response.status;
         const resultText = await response.text();
-        logger.info(`[SMS] Raw response for ${msisdn}: ${resultText}`);
 
-        let isSuccess = false;
-        try {
-            const parsed = JSON.parse(resultText);
-            if (parsed.ErrorCode === '000' || parsed.ErrorMessage === 'Done') {
-                isSuccess = true;
-            }
-        } catch (e) {
-            // If it's not JSON, it might just be a success string, but let's assume it failed if it doesn't match success
-        }
+        let result = null;
+        try { result = JSON.parse(resultText); } catch (_) { /* plain text means an error */ }
+        errorCode = result?.ErrorCode || 'none';
 
-        if (!response.ok || !isSuccess) {
-            logger.error(`SMS Hub ERROR for ${phone}: ${resultText}`);
-            throw new ValidationError(resultText || "Failed to send OTP via SMS Hub");
-        } else {
-            logger.info(`✅ SMS sent successfully to ${msisdn} via SMS Hub India`);
+        // SMS India Hub can return HTTP 200 even when it refuses the SMS
+        if (!response.ok || errorCode !== '000') {
+            throw new Error('SMS not accepted');
         }
+        logger.info(`[SMS] Accepted by SMS India Hub for ${maskedPhone}`);
     } catch (error) {
-        logger.error(`Error sending SMS to ${phone} via SMS Hub India: ${error.message}`);
-        throw error instanceof ValidationError ? error : new ValidationError(`Failed to send SMS: ${error.message}`);
+        const reason = error.message === 'SMS not accepted' ? 'refused' : (error.cause?.code || error.name);
+        logger.error(`[SMS] SMS India Hub failed for ${maskedPhone}: ${reason}, HTTP ${status}, code ${errorCode}`);
+        throw new ValidationError(SMS_SEND_FAILED_MESSAGE);
     }
 };
 
